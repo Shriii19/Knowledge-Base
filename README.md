@@ -1,6 +1,6 @@
 # IT Support Knowledge Base
 
-Phase 2 replaces the PostgreSQL authentication foundation with Firebase Authentication, Cloud Firestore and a trusted Express backend. This phase implements authentication and user management only. Article, category, approval, feedback, view and attachment functionality is deferred; the listed roles are not yet permissions for those future APIs.
+The knowledge workspace uses Firebase Authentication, Cloud Firestore and a trusted Express backend. It supports category management, structured articles, drafting and independent review. Feedback, article views and attachments are not implemented.
 
 ## Requirements
 
@@ -59,15 +59,25 @@ Open `http://localhost:5173`. Firebase persists sign-in locally in the browser; 
 
 The existing system-status page checks the public API and Firestore readiness endpoint. User management searches all profiles and returns up to 200 matches; reads grow with the number of users. Firestore charges and free-tier quotas apply.
 
+## Categories and articles
+
+On the first backend startup, a Firestore transaction creates the nine initial categories and the `_internal/knowledge` counter. Existing initial-category documents are preserved; initialization does not recreate categories that are later removed. Keep that internal document and the article and category collections intact when restoring data. Do not initialize the application against an existing Phase 3 database without its corresponding internal counter.
+
+Administrators can create nested categories, edit their names, descriptions and icons, and archive or delete them. A category's parent cannot be changed after creation: create a replacement and reassign articles instead. Active children must be archived or removed before archiving their parent; deleting a parent requires removing all its children. A category in use by an unarchived draft or approved article cannot be archived or deleted; reassign and approve the article, or archive it first. Archived articles retain their historical category IDs. Category counts include unarchived articles; technicians see counts of approved articles only.
+
+Editors and administrators can create drafts and edit articles. The editor stores rich-text documents and separate ordered steps, with separate command, output, warning, information and checklist entries. Save a draft and use its article page to submit it. An administrator other than the original author and the most recent revision editor can approve or request changes; a reason is required for changes. A previously approved version remains available to technicians while its revision is drafted or reviewed. Archiving removes it from technician access. Review notes, timestamps and status history are retained, and `article_history` contains snapshots of changes. Article IDs are allocated transactionally and slugs must be unique.
+
+Categories and article lists currently read and filter entire collections, and mutations serialize through a shared Firestore control document to preserve ID and category invariants. This is intended for small installations; reads, transaction contention and storage costs grow with usage. Use pagination, indexed search and a scaling review before larger deployments. Article payloads are limited to 100 KB by the API.
+
 ## Roles and security
 
-- **ADMIN:** manage accounts and roles; cannot remove the last active administrator. Future phases will add category management and article approval.
-- **EDITOR:** authenticated profile access now; article drafting, editing, submission and history are future work.
-- **TECHNICIAN:** authenticated profile access now; published article search, reading, feedback and outdated reports are future work.
+- **ADMIN:** manage accounts and categories, review other authors' articles and archive articles; cannot remove the last active administrator.
+- **EDITOR:** create and edit articles, submit for review and view article history. Editors can edit any editable article.
+- **TECHNICIAN:** search and read approved articles only, including the last approved version while a revision is in progress.
 
 The browser never decides authorization. Only verified administrators can create users or change roles; Firestore transactions recheck the administrator and serialize changes to the active-administrator count. Do not edit `users` or `_internal/user_management` manually: their consistency is required for the last-admin safeguard. Protect backend service-account access and deployment credentials.
 
-Firestore client rules deny all direct reads and writes, including `users`, `categories`, `articles`, `article_history`, `feedback`, `article_views`, and `attachments`. The Admin SDK bypasses those rules. Firestore creates collections when their first document is written, so deferred collections are not populated with placeholder documents. Add appropriately scoped rules and server-side authorization before implementing those features.
+Firestore client rules deny all direct reads and writes, including `users`, `categories`, `articles`, `article_history`, `feedback`, `article_views`, and `attachments`. The Admin SDK bypasses those rules. Firestore creates collections when their first document is written; deferred collections are not populated with placeholder documents. The API enforces article visibility and rechecks the actor's current role within write transactions. Protect the backend service account because it bypasses Firestore rules.
 
 Firebase's Email/Password provider may permit someone to create an Auth account directly through Firebase's public endpoints. Such an account has no application profile or role and cannot use protected API routes or Firestore. There is no public application registration or administrator bootstrap endpoint. Restrict Firebase API keys to the intended APIs and monitor Auth account creation and quotas; blocking sign-ups at the identity provider may require features outside the free tier.
 
@@ -80,4 +90,4 @@ npm test
 npm run build
 ```
 
-The tests cover all three roles, rejected tokens and role escalation, administrator changes, bootstrap, deactivation and the last-admin invariant using test doubles. They do **not** validate actual Firebase Authentication, Firestore transactions or deployed Security Rules. Before deployment, run live or Firebase Emulator Suite checks for registration, login, persistence, logout, reset email, all roles, unauthorized API and direct Firestore access, concurrent administrator changes, and deactivation/reactivation. Verify that rules are published to the intended project. No production readiness is implied until those checks pass.
+The tests cover all three roles, rejected tokens, user-management safeguards, category guards, article visibility and review transitions using test doubles. They do **not** validate actual Firebase Authentication, Firestore transactions or deployed Security Rules. Before deployment, run live or Firebase Emulator Suite checks for registration, login, persistence, logout, reset email, all roles, unauthorized API and direct Firestore access, concurrent category/article writes and administrator changes, and deactivation/reactivation. Verify that rules are published to the intended project. No production readiness is implied until those checks pass.
