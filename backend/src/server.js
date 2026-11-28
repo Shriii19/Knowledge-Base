@@ -10,8 +10,9 @@ if (origin.origin !== process.env.CORS_ORIGIN || !['http:', 'https:'].includes(o
   (process.env.NODE_ENV === 'production' && origin.protocol !== 'https:')) {
   throw new Error('CORS_ORIGIN must be an exact HTTP(S) origin (HTTPS in production)');
 }
-const { identity, store } = createFirebase();
-const app = createApp({ identity, store, corsOrigin: process.env.CORS_ORIGIN, trustProxy: process.env.TRUST_PROXY === '1' });
+const { identity, store, knowledge } = createFirebase();
+await knowledge.initialize();
+const app = createApp({ identity, store, knowledge, corsOrigin: process.env.CORS_ORIGIN, trustProxy: process.env.TRUST_PROXY === '1' });
 const server = app.listen(port, () => console.log(`API listening on port ${port}`));
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.once(signal, () => server.close(() => console.log(`Received ${signal}; server stopped.`)));
