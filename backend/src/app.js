@@ -4,8 +4,9 @@ import helmet from 'helmet';
 import { authentication } from './middleware/auth.js';
 import { authRoutes } from './routes/auth.js';
 import { userRoutes } from './routes/users.js';
+import { knowledgeRoutes } from './routes/knowledge.js';
 
-export function createApp({ identity, store, corsOrigin, trustProxy = false }) {
+export function createApp({ identity, store, knowledge, corsOrigin, trustProxy = false }) {
   const app = express();
   app.disable('x-powered-by');
   if (trustProxy) app.set('trust proxy', 1);
@@ -27,6 +28,7 @@ export function createApp({ identity, store, corsOrigin, trustProxy = false }) {
   const authenticate = authentication(identity, store);
   app.use('/api/auth', authRoutes({ authenticate }));
   app.use('/api/users', userRoutes({ identity, store, authenticate }));
+  app.use('/api', knowledgeRoutes({ knowledge, authenticate }));
   app.use((_req, res) => res.status(404).json({ error: 'Not found' }));
   app.use((error, _req, res, _next) => {
     if (error.type === 'entity.parse.failed') return res.status(400).json({ error: 'Invalid JSON body' });
