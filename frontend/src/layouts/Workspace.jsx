@@ -1,5 +1,5 @@
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { Layers3, LayoutDashboard, LogOut, UserRound, UsersRound, Activity } from 'lucide-react';
+import { Layers3, LayoutDashboard, LogOut, UserRound, UsersRound, Activity, BookOpen, FolderTree } from 'lucide-react';
 import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 
@@ -17,6 +17,8 @@ export default function Workspace() {
   }
   const links = [
     { to: '/', label: 'Overview', icon: LayoutDashboard },
+    { to: '/articles', label: 'Articles', icon: BookOpen },
+    { to: '/categories', label: 'Categories', icon: FolderTree },
     ...(user.role === 'ADMIN' ? [{ to: '/users', label: 'User management', icon: UsersRound }] : []),
     { to: '/profile', label: 'My profile', icon: UserRound },
     { to: '/foundation', label: 'System status', icon: Activity }
