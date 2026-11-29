@@ -65,7 +65,7 @@ export default function Foundation() {
       <main className="min-w-0 flex-1">
         <header className="flex h-16 items-center justify-between border-b border-slate-200 bg-white px-6 md:px-10">
           <span className="text-sm font-medium text-slate-500"><Link to="/" className="hover:underline">Workspace</Link> <span className="mx-2 text-slate-300">/</span> <span className="text-slate-900">System status</span></span>
-          <span className="rounded-full border border-slate-200 px-3 py-1 text-xs font-medium text-slate-500">Phase 01</span>
+          <span className="rounded-full border border-slate-200 px-3 py-1 text-xs font-medium text-slate-500">System status</span>
         </header>
         <div className="mx-auto max-w-6xl px-6 py-10 md:px-10 md:py-14">
           <p className="text-xs font-bold tracking-[0.16em] text-[#43816e] uppercase">Your knowledge workspace</p>
@@ -89,7 +89,7 @@ export default function Foundation() {
               <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/10"><BookOpen size={21} /></div>
               <p className="mt-7 text-xs font-bold tracking-[0.14em] text-emerald-200 uppercase">Getting started</p>
               <h2 className="mt-2 text-xl font-semibold">A foundation for better answers.</h2>
-              <p className="mt-3 text-sm leading-6 text-emerald-50/75">This first phase connects the interface, API and database. Article management and permissions will follow in later phases.</p>
+              <p className="mt-3 text-sm leading-6 text-emerald-50/75">Manage and review support knowledge in a shared workspace backed by Firebase.</p>
               <div className="mt-8 space-y-4 border-t border-white/15 pt-6 text-sm text-emerald-50/90">
                 <div className="flex items-center gap-3"><Check size={16} className="text-emerald-200" /> React and Tailwind interface</div>
                 <div className="flex items-center gap-3"><Check size={16} className="text-emerald-200" /> Express API foundation</div>
