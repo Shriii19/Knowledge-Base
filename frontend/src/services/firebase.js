@@ -8,8 +8,7 @@ const config = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID
 };
 
-if (Object.values(config).some((value) => !value)) {
-  throw new Error('Firebase frontend configuration is incomplete. See frontend/.env.example.');
-}
-
-export const auth = getAuth(initializeApp(config));
+export const firebaseConfigError = Object.values(config).some((value) => !value)
+  ? 'Firebase frontend configuration is incomplete. Copy frontend/.env.example to frontend/.env and set the VITE_FIREBASE_* values.'
+  : '';
+export const auth = firebaseConfigError ? null : getAuth(initializeApp(config));
