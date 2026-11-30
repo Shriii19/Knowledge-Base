@@ -8,6 +8,6 @@ export const api = axios.create({
 });
 
 api.interceptors.request.use(async (config) => {
-  if (auth.currentUser) config.headers.Authorization = `Bearer ${await auth.currentUser.getIdToken()}`;
+  if (auth?.currentUser) config.headers.Authorization = `Bearer ${await auth.currentUser.getIdToken()}`;
   return config;
 });
