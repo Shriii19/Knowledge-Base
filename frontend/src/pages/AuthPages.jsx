@@ -23,6 +23,7 @@ export function Login() {
     } catch (failure) {
       if (failure.response?.data?.code === 'ACCOUNT_DISABLED') navigate('/account-disabled');
       else if (failure.code === 'auth/user-disabled') navigate('/account-disabled');
+      else if (failure.message?.includes('Firebase frontend configuration')) setError(failure.message);
       else setError(failure.response?.data?.error || 'Unable to sign in. Check your credentials and connection, then try again.');
     } finally {
       setBusy(false);
