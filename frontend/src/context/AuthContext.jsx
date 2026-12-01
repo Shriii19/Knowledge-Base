@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { browserLocalPersistence, onIdTokenChanged, sendPasswordResetEmail, setPersistence, signInWithEmailAndPassword, signOut } from 'firebase/auth';
-import { auth } from '../services/firebase';
+import { auth, firebaseConfigError } from '../services/firebase';
 import { api } from '../services/api';
 
 const AuthContext = createContext(null);
@@ -14,6 +14,12 @@ export function AuthProvider({ children }) {
 
   const refresh = useCallback(async () => {
     const current = ++requestId.current;
+    if (!auth) {
+      setUser(null);
+      setError(firebaseConfigError);
+      setLoading(false);
+      return;
+    }
     if (!auth.currentUser) {
       setUser(null);
       setError('');
@@ -39,10 +45,17 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
-  useEffect(() => onIdTokenChanged(auth, () => {
-    if (auth.currentUser) setLoading(true);
-    refresh().catch(() => {});
-  }), [refresh]);
+  useEffect(() => {
+    if (!auth) {
+      setError(firebaseConfigError);
+      setLoading(false);
+      return undefined;
+    }
+    return onIdTokenChanged(auth, () => {
+      if (auth.currentUser) setLoading(true);
+      refresh().catch(() => {});
+    });
+  }, [refresh]);
 
   useEffect(() => {
     const interceptor = api.interceptors.response.use(undefined, (failure) => {
@@ -58,6 +71,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   async function login(email, password) {
+    if (!auth) throw new Error(firebaseConfigError);
     await setPersistence(auth, browserLocalPersistence);
     await signInWithEmailAndPassword(auth, email, password);
     try {
@@ -68,11 +82,12 @@ export function AuthProvider({ children }) {
     }
   }
   async function logout() {
-    await signOut(auth);
+    if (auth) await signOut(auth);
     setUser(null);
     setDisabled(false);
   }
   async function resetPassword(email) {
+    if (!auth) throw new Error(firebaseConfigError);
     await sendPasswordResetEmail(auth, email);
   }
   return <AuthContext.Provider value={{ user, loading, error, disabled, refresh, login, logout, resetPassword }}>{children}</AuthContext.Provider>;
