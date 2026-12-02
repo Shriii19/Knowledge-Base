@@ -7,7 +7,7 @@
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
     "test": "node --test test/*.test.js",
-    "setup-admin": "node src/scripts/setup-admin.js"
+    "migrate:local-operator": "node src/scripts/migrate-local-operator.js"
   },
   "dependencies": {
     "cors": "^2.8.6",
