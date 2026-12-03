@@ -1,22 +1,30 @@
-import { useEffect } from 'react';
-import { EditorContent, useEditor } from '@tiptap/react';
-import StarterKit from '@tiptap/starter-kit';
+import { createElement, lazy, Suspense } from 'react';
 
+const RichTextEditor = lazy(() => import('./RichTextEditor'));
 export const blankRich = () => ({ type: 'doc', content: [{ type: 'paragraph' }] });
+const tags = { paragraph: 'p', bulletList: 'ul', orderedList: 'ol', listItem: 'li', blockquote: 'blockquote' };
+const markTags = { bold: 'strong', italic: 'em', strike: 's', code: 'code' };
+
+function renderNode(node, key) {
+  if (!node) return null;
+  if (node.type === 'text') {
+    return (node.marks || []).reduce((child, mark) => markTags[mark.type]
+      ? createElement(markTags[mark.type], { key }, child) : child, node.text);
+  }
+  if (node.type === 'hardBreak') return <br key={key} />;
+  if (node.type === 'horizontalRule') return <hr key={key} />;
+  const children = node.content?.map(renderNode);
+  if (node.type === 'doc') return children;
+  if (node.type === 'codeBlock') return <pre key={key}><code>{children}</code></pre>;
+  if (node.type === 'heading') return createElement(`h${[1, 2, 3].includes(node.attrs?.level) ? node.attrs.level : 2}`, { key }, children);
+  if (!tags[node.type]) return null;
+  const props = node.type === 'orderedList' ? { key, start: node.attrs?.start } : { key };
+  return createElement(tags[node.type], props, children);
+}
+
 export default function RichText({ value, onChange, label, readOnly = false }) {
-  const editor = useEditor({
-    extensions: [StarterKit.configure({ heading: { levels: [1, 2, 3] }, link: false, underline: false })],
-    content: value, editable: !readOnly,
-    onUpdate: ({ editor: current }) => onChange?.(current.getJSON())
-  });
-  useEffect(() => {
-    if (editor && JSON.stringify(editor.getJSON()) !== JSON.stringify(value)) editor.commands.setContent(value, { emitUpdate: false });
-  }, [editor, value]);
-  if (!editor) return null;
-  return <div className="rich-wrapper">
-    {!readOnly && <><span className="text-sm font-semibold text-slate-700">{label}</span><div className="my-2 flex flex-wrap gap-2">
-      {[['Bold', () => editor.chain().focus().toggleBold().run()], ['Italic', () => editor.chain().focus().toggleItalic().run()], ['Heading', () => editor.chain().focus().toggleHeading({ level: 2 }).run()], ['Bullets', () => editor.chain().focus().toggleBulletList().run()], ['Numbered list', () => editor.chain().focus().toggleOrderedList().run()], ['Code', () => editor.chain().focus().toggleCodeBlock().run()]].map(([name, action]) => <button key={name} type="button" className="rounded border border-slate-300 px-2 py-1 text-xs" onClick={action}>{name}</button>)}
-    </div></>}
-    <EditorContent editor={editor} className={`rich-content ${readOnly ? '' : 'rich-edit'}`} aria-label={label} />
-  </div>;
+  if (readOnly) return <div className="rich-content">{renderNode(value, 0)}</div>;
+  return <Suspense fallback={<p className="text-sm text-slate-500">Loading {label.toLowerCase()} editor…</p>}>
+    <RichTextEditor value={value} onChange={onChange} label={label} />
+  </Suspense>;
 }
