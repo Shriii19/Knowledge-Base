@@ -4,48 +4,42 @@
   --font-sans: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
 }
 
-body {
-  margin: 0;
-  min-width: 320px;
-  font-family: var(--font-sans);
+:root {
+  --paper: #f8f7f2;
+  --surface: var(--paper);
+  --ink: #212922;
+  --muted: #59645b;
+  --forest: #204a39;
+  --line: #d7d9cf;
+  --display: Georgia, Cambria, "Times New Roman", serif;
+  --mono: Consolas, "Liberation Mono", monospace;
+  --focus: #397e65;
+  font-synthesis: none;
 }
-
-.status {
-  display: inline-flex;
-  width: fit-content;
-  align-items: center;
-  gap: 0.5rem;
-  border-radius: 9999px;
-  padding: 0.375rem 0.75rem;
-  font-size: 0.75rem;
-  font-weight: 600;
+body { margin: 0; min-width: 320px; font-family: var(--font-sans); color: var(--ink); background: var(--paper); }
+button:not(:disabled), select, summary { cursor: pointer; }
+:where(a, button, input, select, textarea, summary):focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+::selection { background: #d6e5cf; color: #192a20; }
+.card { min-width: 0; border: 1px solid var(--line); background: #fbfaf6; padding: clamp(1rem, 2.1vw, 1.75rem); }
+.eyebrow { font-size: .75rem; color: var(--muted); font-weight: 600; }
+.page-title, .desk-title { color: var(--ink); font: 400 clamp(2.2rem, 4.2vw, 3.6rem)/1.08 var(--display); letter-spacing: -.045em; overflow-wrap: anywhere; }
+.field { display: flex; flex-direction: column; gap: .4rem; color: var(--ink); font-size: .87rem; font-weight: 600; }
+.field input, .field select, .field textarea, td select, .rich-edit .tiptap {
+  min-width: 0; border: 1px solid #aaafa4; border-radius: 3px; background: #fffefa;
+  color: var(--ink); padding: .56rem .7rem; font: 400 .925rem/1.5 var(--font-sans);
 }
-
-.status-dot {
-  width: 0.4rem;
-  height: 0.4rem;
-  border-radius: 50%;
-  background: currentColor;
-}
-
-.status-ready { background: #e8f5ed; color: #26734d; }
-.status-checking { background: #f1f5f9; color: #64748b; }
-.status-error { background: #fff3e5; color: #a45b0a; }
-
-.card { @apply rounded-2xl border border-slate-200 bg-white p-6 shadow-sm md:p-8; }
-.eyebrow { @apply text-xs font-bold tracking-[0.14em] text-[#43816e] uppercase; }
-.page-title { @apply mt-2 text-3xl font-semibold tracking-tight; }
-.field { @apply flex flex-col gap-2 text-sm font-semibold text-slate-700; }
-.field input, .field select, .field textarea, td select { @apply rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-900 focus:outline-2 focus:outline-[#43816e]; }
-.button { @apply inline-flex justify-center rounded-lg bg-[#204c43] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#173c34] disabled:opacity-50; }
-.link { @apply text-sm font-semibold text-[#286b5a] hover:underline disabled:opacity-50; }
-.error { @apply rounded-lg bg-red-50 p-3 text-sm text-red-700; }
-.rich-content { @apply text-sm leading-7 text-slate-700; }
-.rich-edit .tiptap { @apply min-h-24 rounded-lg border border-slate-300 p-3 focus:outline-2 focus:outline-[#43816e]; }
-.rich-content h1, .rich-content h2, .rich-content h3 { @apply mt-4 font-semibold text-slate-900; }
-.rich-content h1 { @apply text-xl; }
-.rich-content h2 { @apply text-lg; }
-.rich-content ul { @apply list-disc pl-6; }
-.rich-content ol { @apply list-decimal pl-6; }
-.rich-content pre { @apply overflow-x-auto rounded-lg bg-slate-900 p-3 text-slate-100; }
-.rich-content blockquote { @apply border-l-4 border-slate-300 pl-4; }
+.button { display: inline-flex; align-items: center; justify-content: center; gap: .48rem; width: fit-content; min-height: 39px; background: var(--forest); color: #fff; border-radius: 3px; padding: .55rem 1rem; font-size: .87rem; font-weight: 600; line-height: 1.4; }
+.button:hover { background: #143828; }
+.button:disabled, .link:disabled { opacity: .55; }
+.link { color: var(--forest); font-size: .875rem; font-weight: 600; text-underline-offset: 3px; }
+.link:hover { text-decoration: underline; }
+.error { border-left: 3px solid #a64e3e; background: #f7eae3; padding: .75rem; color: #7d3328; font-size: .9rem; }
+.rich-content { color: var(--ink); font-size: .95rem; line-height: 1.7; overflow-wrap: anywhere; }
+.rich-edit .tiptap { min-height: 6rem; }
+.rich-content h1, .rich-content h2, .rich-content h3 { margin-top: 1rem; font-weight: 600; }
+.rich-content h1 { font-size: 1.25rem; }
+.rich-content h2 { font-size: 1.125rem; }
+.rich-content ul { list-style: disc; padding-left: 1.5rem; }
+.rich-content ol { list-style: decimal; padding-left: 1.5rem; }
+.rich-content pre { overflow-x: auto; background: #26352e; color: #f4f4ea; padding: .8rem; border-radius: 2px; }
+.rich-content blockquote { padding-left: 1rem; border-left: 2px solid #a7b3a5; }
