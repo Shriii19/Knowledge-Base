@@ -49,13 +49,24 @@ export const articleSchema = z.object({
   category_id: id, subcategory_id: id.nullable(),
   problem: rich, symptoms: list, causes: list, operating_systems: list,
   prerequisites: list, tools: list,
+  decision: z.object({
+    question: text(500).min(1), yes_path: text(500).min(1), no_path: text(500).min(1)
+  }).strict().optional(),
   steps: z.array(z.object({
+    path: z.enum(['yes', 'no']).optional(),
     content: rich, commands: z.array(z.string().max(4000)).max(20),
     expected_outputs: z.array(z.string().max(4000)).max(20),
     warnings: list, information: list, checklist: list
   }).strict()).max(50),
   resolution: rich, verification: list, tags: list,
   related_article_ids: z.array(id).max(30)
-}).strict();
+}).strict().superRefine(({ steps, decision }, ctx) => {
+  const paths = new Set(steps.map((step) => step.path).filter(Boolean));
+  if (!decision && paths.size) {
+    ctx.addIssue({ code: 'custom', path: ['decision'], message: 'Add a decision to use path-specific steps.' });
+  } else if (decision && (!paths.has('yes') || !paths.has('no'))) {
+    ctx.addIssue({ code: 'custom', path: ['steps'], message: 'Assign at least one step to each decision path.' });
+  }
+});
 export const noteSchema = z.object({ note: text(2000) }).strict();
 export const documentId = id;

@@ -10,7 +10,6 @@ export class KnowledgeError extends Error {
   constructor(code) { super(code); this.code = code; }
 }
 const fail = (code) => { throw new KnowledgeError(code); };
-const active = (user, roles) => user?.is_active === true && roles.includes(user.role);
 const now = () => new Date().toISOString();
 const usesCategory = (content, id) => content && (content.category_id === id || content.subcategory_id === id);
 
@@ -18,21 +17,18 @@ export function createKnowledgeStore(db) {
   const categories = db.collection('categories');
   const articles = db.collection('articles');
   const history = db.collection('article_history');
-  const users = db.collection('users');
   const control = db.collection('_internal').doc('knowledge');
   const snapshotData = (snap) => snap.docs.map((doc) => doc.data());
-  const authorize = (snap, roles) => { if (!active(snap.data(), roles)) fail('FORBIDDEN'); };
 
-  async function mutate(actorId, roles, callback) {
+  async function mutate(callback) {
     return db.runTransaction(async (tx) => {
-      const [actor, state] = await Promise.all([tx.get(users.doc(actorId)), tx.get(control)]);
-      authorize(actor, roles);
+      const state = await tx.get(control);
       if (!state.exists) fail('NOT_INITIALIZED');
       return callback(tx, state.data());
     });
   }
-  function record(tx, article, actorId, action, note = '') {
-    tx.create(history.doc(), { article_id: article.id, actor_id: actorId, action, note, at: now(), snapshot: article });
+  function record(tx, article, action, note = '') {
+    tx.create(history.doc(), { article_id: article.id, actor_id: 'local-operator', action, note, at: now(), snapshot: article });
   }
   async function checkContent(tx, content, articleId) {
     const [category, subcategory, allArticles, allCategories] = await Promise.all([
@@ -56,29 +52,33 @@ export function createKnowledgeStore(db) {
     if (content.related_article_ids.some((id) => !available.has(id))) fail('INVALID_RELATED');
   }
   return {
-    async initialize() {
+    async initialize(seedLibrary, upgradeLibrary) {
       await db.runTransaction(async (tx) => {
         const state = await tx.get(control);
-        if (state.exists) return;
+        if (state.exists) {
+          if (upgradeLibrary && await upgradeLibrary(tx, db)) {
+            tx.update(control, { revision: state.data().revision + 1 });
+          }
+          return;
+        }
         const refs = initialCategories.map(([id]) => categories.doc(id));
         const existing = await Promise.all(refs.map((ref) => tx.get(ref)));
-        tx.create(control, { next_id: 1, revision: 0 });
+        const nextId = seedLibrary ? seedLibrary(tx, db) : 1;
+        tx.create(control, { next_id: nextId, revision: 0 });
         initialCategories.forEach(([id, name, icon], index) => {
           if (!existing[index].exists) tx.create(refs[index], { id, name, icon, description: '', parent_id: null, archived: false });
         });
       });
     },
-    async listCategories(role) {
+    async listCategories() {
       const [cats, all] = await Promise.all([categories.get(), articles.get()]);
-      const items = snapshotData(all).filter((item) => role === 'TECHNICIAN' ? item.published && item.status !== 'archived' : item.status !== 'archived');
-      return snapshotData(cats).filter((cat) => role !== 'TECHNICIAN' || !cat.archived).map((cat) => ({
-        ...cat, article_count: items.filter((item) => role === 'TECHNICIAN'
-          ? usesCategory(item.published.content, cat.id)
-          : usesCategory(item.content, cat.id) || usesCategory(item.published?.content, cat.id)).length
+      const items = snapshotData(all).filter((item) => item.status !== 'archived');
+      return snapshotData(cats).map((cat) => ({
+        ...cat, article_count: items.filter((item) => usesCategory(item.content, cat.id)).length
       }));
     },
-    async saveCategory(actorId, id, input) {
-      return mutate(actorId, ['ADMIN'], async (tx, state) => {
+    async saveCategory(id, input) {
+      return mutate(async (tx, state) => {
         const ref = id ? categories.doc(id) : categories.doc();
         const [current, all] = await Promise.all([tx.get(ref), tx.get(categories)]);
         if (id && !current.exists) fail('NOT_FOUND');
@@ -102,8 +102,8 @@ export function createKnowledgeStore(db) {
         return category;
       });
     },
-    async removeCategory(actorId, id, archive) {
-      return mutate(actorId, ['ADMIN'], async (tx, state) => {
+    async removeCategory(id, archive) {
+      return mutate(async (tx, state) => {
         const ref = categories.doc(id);
         const [cat, cats, all] = await Promise.all([tx.get(ref), tx.get(categories), tx.get(articles)]);
         if (!cat.exists) fail('NOT_FOUND');
@@ -114,83 +114,60 @@ export function createKnowledgeStore(db) {
         tx.update(control, { revision: state.revision + 1 });
       });
     },
-    async listArticles(user) {
-      const all = snapshotData(await articles.get());
-      return all.map((item) => visible(item, user)).filter(Boolean);
+    async listArticles() {
+      return snapshotData(await articles.get());
     },
-    async getArticle(id, user) {
+    async getArticle(id) {
       const doc = await articles.doc(id).get();
-      return doc.exists ? visible(doc.data(), user) : null;
+      return doc.exists ? doc.data() : null;
     },
     async getHistory(id) {
       const docs = await history.where('article_id', '==', id).get();
       return snapshotData(docs).sort((a, b) => b.at.localeCompare(a.at));
     },
-    async saveArticle(actorId, id, content) {
-      return mutate(actorId, ['ADMIN', 'EDITOR'], async (tx, state) => {
+    async saveArticle(id, content) {
+      return mutate(async (tx, state) => {
         const ref = id ? articles.doc(id) : articles.doc(`KB-${String(state.next_id).padStart(4, '0')}`);
         const current = await tx.get(ref);
         if (id && !current.exists) fail('NOT_FOUND');
-        if (current.exists && !['draft', 'changes_requested', 'published'].includes(current.data().status)) fail('INVALID_TRANSITION');
+        if (current.exists && !['draft', 'published', 'archived'].includes(current.data().status)) fail('INVALID_TRANSITION');
         await checkContent(tx, content, ref.id);
         const previous = current.exists ? current.data() : null;
         const timestamp = now();
         const article = {
-          id: ref.id, content, author_id: previous?.author_id || actorId,
-          revision_author_id: actorId, created_at: previous?.created_at || timestamp,
+          ...previous,
+          id: ref.id, content, created_at: previous?.created_at || timestamp,
           updated_at: timestamp, version: previous?.version || 0, status: 'draft',
-          published: previous?.published || null,
-          submitted_at: null, reviewer_id: null, reviewed_at: null, approval_note: '',
-          status_history: [...(previous?.status_history || []), { status: 'draft', actor_id: actorId, at: timestamp }]
+          status_history: [...(previous?.status_history || []), { status: 'draft', actor_id: 'local-operator', at: timestamp }]
         };
         tx.set(ref, article);
-        record(tx, article, actorId, previous ? 'edited' : 'created');
+        record(tx, article, previous ? 'edited' : 'created');
         tx.update(control, { revision: state.revision + 1, next_id: state.next_id + Number(!previous) });
         return article;
       });
     },
-    async transition(actorId, id, action, note) {
-      return mutate(actorId, action === 'submit' ? ['ADMIN', 'EDITOR'] : ['ADMIN'], async (tx, state) => {
+    async transition(id, action) {
+      return mutate(async (tx, state) => {
         const ref = articles.doc(id);
         const doc = await tx.get(ref);
         if (!doc.exists) fail('NOT_FOUND');
         const article = doc.data();
         const timestamp = now();
-        if (action === 'submit') {
-          if (!['draft', 'changes_requested'].includes(article.status)) fail('INVALID_TRANSITION');
+        if (!['publish', 'archive', 'draft'].includes(action)) fail('INVALID_TRANSITION');
+        if (article.status === 'archived' && action !== 'draft') fail('INVALID_TRANSITION');
+        if (action === 'publish') {
           await checkContent(tx, article.content, id);
-          article.status = 'pending_review';
-          article.submitted_at = timestamp;
-        } else if (action === 'approve' || action === 'request_changes') {
-          if (article.status !== 'pending_review') fail('INVALID_TRANSITION');
-          if (article.author_id === actorId || article.revision_author_id === actorId) fail('SELF_APPROVAL');
-          if (action === 'request_changes' && !note) fail('NOTE_REQUIRED');
-          if (action === 'approve') await checkContent(tx, article.content, id);
-          article.status = action === 'approve' ? 'published' : 'changes_requested';
-          article.reviewer_id = actorId;
-          article.reviewed_at = timestamp;
-          article.approval_note = note;
-          if (action === 'approve') {
-            article.version += 1;
-            article.published = { content: article.content, author_id: article.author_id, updated_at: timestamp, version: article.version };
-          }
-        } else if (action === 'archive') {
-          if (article.status === 'archived') fail('INVALID_TRANSITION');
-          article.status = 'archived';
-        } else fail('INVALID_TRANSITION');
+          article.version = (article.version || 0) + 1;
+          article.published = { content: article.content, updated_at: timestamp, version: article.version };
+        }
+        article.status = action === 'publish' ? 'published' : action === 'archive' ? 'archived' : 'draft';
         article.updated_at = timestamp;
-        article.status_history.push({ status: article.status, actor_id: actorId, at: timestamp, note });
+        article.status_history = [...(article.status_history || []), { status: article.status, actor_id: 'local-operator', at: timestamp }];
         tx.set(ref, article);
-        record(tx, article, actorId, action, note);
+        record(tx, article, action);
         tx.update(control, { revision: state.revision + 1 });
         return article;
       });
     }
   };
-}
-
-function visible(article, user) {
-  if (user.role !== 'TECHNICIAN') return article;
-  if (!article.published || article.status === 'archived') return null;
-  return { id: article.id, status: 'published', ...article.published };
 }
