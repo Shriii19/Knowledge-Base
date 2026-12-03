@@ -3,5 +3,15 @@ dist/
 .env
 .env.*
 !.env.example
+# Local Firebase/Google credential exports and private key files.
+*-firebase-adminsdk-*.json
+service-account.json
+serviceAccountKey.json
+application_default_credentials.json
+*.key
+*.p12
+*.pfx
+*-key.pem
+private_key.pem
 *.log
 .DS_Store
