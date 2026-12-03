@@ -3,7 +3,9 @@ import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ command, mode }) => {
+  const plugins = [react(), tailwindcss()];
+  if (command === 'build') return { plugins };
   const backend = fileURLToPath(new URL('../backend/', import.meta.url));
   const settings = loadEnv(mode, backend, ['PORT', 'CORS_ORIGIN']);
   const apiPort = process.env.PORT || settings.PORT || 3001;
@@ -15,7 +17,7 @@ export default defineConfig(({ mode }) => {
   }
   const port = origin ? Number(origin.port || 80) : 5173;
   return {
-    plugins: [react(), tailwindcss()],
+    plugins,
     server: {
       host: origin ? origin.hostname.replace(/^\[|\]$/g, '') : '127.0.0.1',
       port,

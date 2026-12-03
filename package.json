@@ -7,7 +7,8 @@
     "backend"
   ],
   "scripts": {
-    "start": "node scripts/dev.mjs",
+    "start": "node --experimental-sqlite scripts/start.mjs",
+    "start:prod": "node --experimental-sqlite scripts/start.mjs --production",
     "dev": "node scripts/dev.mjs",
     "dev:frontend": "npm run dev --workspace frontend",
     "dev:backend": "npm run dev --workspace backend",
