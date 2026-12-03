@@ -1,16 +1,37 @@
 # IT Support Knowledge Base
 
-A personal, local-first workspace for support articles, categories, reusable commands, troubleshooting sessions, diagnostic history and simple reports. The browser talks to a local Express API; the API uses Firebase Admin SDK to access Cloud Firestore.
+A personal workspace for IT support technicians. Find a guide by symptom, open a case, record each check and its result, then close the case with an outcome and a resolution summary. Reports link back to the original case.
 
 ## Requirements
 
 - Node.js 22.12 or newer and npm.
-- A Firebase project with Cloud Firestore enabled.
-- Backend-only Application Default Credentials with permission to read and write the Firestore collections used by this application.
 
-Firebase Authentication is not used. Do not put service-account keys or other private credentials in frontend configuration, source control, or `VITE_` variables.
+## Run locally
 
-## Configure Firebase
+From the project root:
+
+```powershell
+npm install
+npm start
+```
+
+Open [the dashboard](http://127.0.0.1:5173). The start command runs the frontend and API together. Press Ctrl+C to stop them. When developing the backend, you can also run `npm run dev:backend` and `npm run dev:frontend` in separate terminals for automatic source reloads.
+
+The first run creates `backend/data/workspace.sqlite` with four published guides covering Wi-Fi connectivity, a slow PC, printer problems and Windows Update errors, plus seven reference commands. Client cases start empty. Subsequent runs reopen the same database. To back up the local workspace, stop the app and copy the database file. To select a different file, set `LOCAL_DATABASE_PATH` to an absolute path in `backend/.env`.
+
+## Try a support case
+
+1. Search the dashboard for **Wi-Fi** and open **Wi-Fi not connecting**.
+2. Start a session from the guide. Enter the client's problem. If earlier resolved cases describe similar symptoms, review up to three recorded fixes or open a past case in a new tab. Enter an optional client or ticket reference and start the case.
+3. Check whether another device can connect to the same Wi-Fi and reach the internet. Choose **Yes** for client PC checks or **No** for shared network checks. Check off the steps you perform and use **Add result** to record observations.
+4. Choose **Finish case**, select **Resolved** or **Unresolved**, and record the fix or the next action. Completing the case preserves it as a read-only record.
+5. Open **Reports** to review the outcome, the answer to the Wi-Fi question, and the path taken. Open the case to see its saved checklist and findings.
+
+## Optional Firestore storage
+
+Sites with an existing Firestore database can keep using it. Setting `FIREBASE_PROJECT_ID` selects Firestore. The two storage modes use separate datasets. Local starter guides are created only in a new SQLite workspace.
+
+The Express API binds to `127.0.0.1` and accepts browser requests from the local frontend. It is designed for a single technician on this computer. Keep the API and frontend on loopback. Firebase credentials belong on the backend.
 
 1. Create or select a Firebase project and a Cloud Firestore database.
 2. Keep the restrictive rules in [firestore.rules](./firestore.rules) deployed. They deny all browser reads and writes; the local backend uses its private Admin SDK identity.
@@ -46,27 +67,15 @@ Existing Firestore data is retained. The app creates or uses these collections a
 
 The local operator tool collections can be created on first write. Do not delete the `_internal/knowledge` counter or replace the Firestore database with an empty one when restoring existing article data.
 
-## Run locally
-
-Install dependencies and start the backend and frontend in separate terminals:
-
-```powershell
-npm install
-npm run dev:backend
-npm run dev:frontend
-```
-
-Open `http://localhost:5173`. The dashboard is the home page. The backend binds to `127.0.0.1` only and accepts browser requests only from the configured local frontend origin. Do not change the binding to a public interface or expose/forward the API port. This unauthenticated operator API is intended only for personal local use; if the app is ever deployed or shared, add suitable access protection before exposing it.
-
 ## Workspace features
 
 - **Knowledge Base:** create and edit articles, save drafts, publish or archive them, and review article history.
 - **Categories:** create, edit, archive and remove categories, subject to existing article and child-category safeguards.
 - **Command Library:** save, edit, copy and archive reusable commands. The app does not execute them.
-- **Troubleshooting Sessions:** select an article, record a client or incident reference, add notes and diagnostic results, mark resolution state, and complete sessions.
+- **Troubleshooting sessions:** start a numbered case from a guide, record the client's problem, check off steps, add findings and document the outcome. The case retains the steps used even if the guide is later edited.
 - **Diagnostic History:** review results recorded during sessions.
-- **Reports:** see article, category, session and diagnostic totals.
-- **Settings:** set the local workspace name and check API/Firestore status.
+- **Reports:** review completed outcomes, search previous problems and open the full case record.
+- **Settings:** set the workspace name and check API and database status.
 
 Article statuses are `draft`, `published` and `archived`. Editing an article saves it as a draft; publish it again when ready. Article snapshots continue to be recorded in `article_history`.
 
@@ -77,4 +86,4 @@ npm test
 npm run build
 ```
 
-The automated tests use Firestore test doubles and cover the API and data-store behavior. They do not prove that the configured Firebase project is reachable or that deployed rules are correct. Verify the API and Firestore connection from **Settings → System status** on the configured machine.
+`npm test` runs both the frontend and backend suites. They cover guide searches, conflicting case edits, browser origin settings, API validation, concurrent writes, startup failures, and SQLite persistence across restarts. Firestore checks use test doubles. Use **System status** to check the database connection on the configured machine.
